@@ -128,7 +128,7 @@
 
       // ✅ LOAD SCRIPT AFTER FUNCTION
       const script = document.createElement("script");
-      script.src = `${BLOG_URL}/feeds/posts/default?alt=json-in-script&max-results=10&callback=renderPosts`;
+      script.src = `$https://neuralsyntaxofficial.blogspot.com//feeds/posts/summary?alt=json-in-script&max-results=10&callback=renderPosts&v=${Date.now()}`;
 
       script.onerror = () => {
         document.getElementById("blog-grid").innerHTML =
