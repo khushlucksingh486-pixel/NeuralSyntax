@@ -110,14 +110,16 @@
 <script>
 async function loadPosts() {
   const grid = document.getElementById("blog-grid");
-  const blogBaseUrl = "https://neuralsyntaxofficial.blogspot.com";
-  const feedUrl = `${blogBaseUrl}/feeds/posts/summary?alt=json&max-results=12`;
+
+  const blogFeedUrl = "https://neuralsyntaxofficial.blogspot.com/feeds/posts/summary?alt=json&max-results=12";
+  const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(blogFeedUrl)}`;
 
   try {
-    const response = await fetch(feedUrl);
-    if (!response.ok) throw new Error("Feed fetch failed: " + response.status);
+    const response = await fetch(proxyUrl);
+    if (!response.ok) throw new Error("Proxy fetch failed: " + response.status);
 
-    const data = await response.json();
+    const wrapper = await response.json();
+    const data = JSON.parse(wrapper.contents);
 
     if (!data?.feed?.entry || data.feed.entry.length === 0) {
       grid.innerHTML = `<div class="error">📭 No posts available yet.</div>`;
@@ -155,7 +157,7 @@ async function loadPosts() {
     });
 
   } catch (err) {
-    grid.innerHTML = `<div class="error">❌ Failed to load posts.<br>Reason: ${err.message}</div>`;
+    grid.innerHTML = `<div class="error">❌ Failed to load posts. Reason: ${err.message}</div>`;
     console.error("Feed error:", err);
   }
 }
