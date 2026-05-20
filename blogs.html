@@ -1,141 +1,197 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Blog | Neural Syntax</title>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog | Neural Syntax</title>
+  <style>
+    :root {
+      --bg-dark: #0d1117;
+      --card-bg: #161b22;
+      --text-primary: #c9d1d9;
+      --text-secondary: #8b949e;
+      --accent-blue: #58a6ff;
+      --border-color: #30363d;
+      --hover-border: #58a6ff;
+    }
+    body {
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      margin: 0;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 50px;
+    }
+    header h1 {
+      font-size: 2.5rem;
+      background: linear-gradient(135deg, #fff, var(--accent-blue));
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+    #blog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 30px;
+    }
+    .post-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .post-card:hover {
+      transform: translateY(-6px);
+      border-color: var(--hover-border);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+    .post-banner {
+      height: 220px;
+      background-size: cover;
+      background-position: center;
+      background-color: #1e2a3a;
+      pointer-events: none;
+    }
+    .post-content {
+      padding: 20px;
+      flex: 1;
+    }
+    .post-content h2 {
+      font-size: 1.5rem;
+      margin: 0 0 10px;
+      color: white;
+    }
+    .post-content p {
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    .loader, .error {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--accent-blue);
+      font-size: 1.2rem;
+    }
+    .error {
+      color: #f85149;
+    }
+    footer {
+      text-align: center;
+      margin-top: 60px;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Neural Syntax Blog</h1>
+  </header>
+  <div id="blog-grid">
+    <div class="loader">📡 Loading posts...</div>
+  </div>
+  <footer>© Neural Syntax — insights on AI & technology</footer>
+</div>
 
-    <style>
-      :root {
-        --bg-dark: #0d1117;
-        --card-bg: #161b22;
-        --text-primary: #c9d1d9;
-        --text-secondary: #8b949e;
-        --accent-blue: #58a6ff;
-        --border-color: #30363d;
-        --hover-border: #58a6ff;
+<script>
+  // Global callback function – will be called by Blogger's JSON-P response
+  window.renderPosts = function (data) {
+    const grid = document.getElementById("blog-grid");
+    console.log("Feed response received", data);
+
+    if (!data || !data.feed || !data.feed.entry) {
+      grid.innerHTML = `<div class="error">⚠️ No posts found. Check if the blog exists or has public posts.</div>`;
+      return;
+    }
+
+    const entries = data.feed.entry;
+    if (entries.length === 0) {
+      grid.innerHTML = `<div class="error">📭 No posts available yet.</div>`;
+      return;
+    }
+
+    grid.innerHTML = ""; // clear loader
+
+    entries.forEach((entry) => {
+      // Title
+      const title = entry.title?.$t || "Untitled";
+
+      // Post ID (used for single post view)
+      const postId = entry.id?.$t || "";
+
+      // Thumbnail – fallback to a placeholder if none exists
+      let img = entry.media$thumbnail?.url || "";
+      if (img) {
+        // Request a larger size (Blogger's default is small)
+        img = img.replace(/\/s[0-9]+(-c)?/, "/s1600");
+      } else {
+        // Placeholder image (subtle gradient)
+        img = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 400'%3E%3Crect width='800' height='400' fill='%23161b22'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2358a6ff' font-size='24'%3ENo image%3C/text%3E%3C/svg%3E";
       }
 
-      body {
-        background: var(--bg-dark);
-        color: var(--text-primary);
-        font-family: Arial;
-        margin: 0;
-      }
+      // Summary text – strip HTML tags and limit length
+      let rawSummary = entry.summary?.$t || entry.content?.$t || "";
+      let summary = rawSummary.replace(/<[^>]*>/g, "").trim();
+      if (summary.length > 140) summary = summary.slice(0, 140) + "…";
+      if (!summary) summary = "Click to read more about this topic.";
 
-      .container {
-        max-width: 1200px;
-        margin: auto;
-        padding: 40px 20px;
-      }
+      // Build the card HTML
+      const card = `
+        <a href="blog.html?id=${encodeURIComponent(postId)}" class="post-card">
+          <div class="post-banner" style="background-image: url('${img}');"></div>
+          <div class="post-content">
+            <h2>${escapeHtml(title)}</h2>
+            <p>${escapeHtml(summary)}</p>
+          </div>
+        </a>
+      `;
+      grid.innerHTML += card;
+    });
+  };
 
-      header {
-        text-align: center;
-        margin-bottom: 50px;
-      }
+  // Helper to safely escape HTML (prevent XSS)
+  function escapeHtml(str) {
+    if (!str) return "";
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
-      #blog-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-        gap: 30px;
-      }
+  // ---------- LOAD BLOGGER FEED (JSON-P) ----------
+  // ✅ FIXED: removed "$" and fixed double slash, added cache-busting
+  const blogBaseUrl = "https://neuralsyntaxofficial.blogspot.com";
+  const callbackName = "renderPosts";
+  const feedUrl = `${blogBaseUrl}/feeds/posts/summary?alt=json-in-script&max-results=12&callback=${callbackName}&v=${Date.now()}`;
 
-      .post-card {
-        background: var(--card-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 12px;
-        overflow: hidden;
-        text-decoration: none;
-        color: white;
-        transition: 0.3s;
-      }
+  const script = document.createElement("script");
+  script.src = feedUrl;
+  script.onerror = function () {
+    const grid = document.getElementById("blog-grid");
+    grid.innerHTML = `<div class="error">❌ Failed to load posts. Possible reasons:<br>
+      • Blog address is incorrect or private<br>
+      • Network/CORS issue (try using a CORS proxy)<br>
+      • Blogger feed is temporarily unavailable</div>`;
+    console.error("JSON-P script failed to load:", feedUrl);
+  };
 
-      .post-card:hover {
-        transform: translateY(-10px);
-        border-color: var(--hover-border);
-      }
-
-      .post-banner {
-        height: 220px;
-        background-size: cover;
-        background-position: center;
-        pointer-events: none;
-      }
-
-      .post-content {
-        padding: 20px;
-      }
-
-      .loader {
-        text-align: center;
-        padding: 80px;
-        color: var(--accent-blue);
-      }
-    </style>
-  </head>
-
-  <body>
-    <div class="container">
-      <header>
-        <h1>Neural Syntax Blog</h1>
-      </header>
-
-      <div id="blog-grid">
-        <div class="loader">Loading...</div>
-      </div>
-    </div>
-
-    <script>
-      const BLOG_URL = "https://neuralsyntaxofficial.blogspot.com";
-
-      // ✅ MAKE FUNCTION GLOBAL
-      window.renderPosts = function (data) {
-        const grid = document.getElementById("blog-grid");
-
-        console.log("DATA RECEIVED:", data);
-
-        if (!data || !data.feed || !data.feed.entry) {
-          grid.innerHTML = "<div class='loader'>No posts found</div>";
-          return;
-        }
-
-        grid.innerHTML = "";
-
-        data.feed.entry.forEach((entry) => {
-          const title = entry.title.$t;
-          const postId = entry.id.$t;
-
-          let img = entry.media$thumbnail?.url || "";
-          img = img.replace(/\/s[0-9]+/, "/s1600");
-
-          let summary = (entry.summary?.$t || entry.content.$t)
-            .replace(/<[^>]*>/g, "")
-            .slice(0, 120);
-
-          const card = `
-      <a href="blog.html?id=${encodeURIComponent(postId)}" class="post-card">
-        <div class="post-banner" style="background-image:url('${img}')"></div>
-        <div class="post-content">
-          <h2>${title}</h2>
-          <p>${summary}...</p>
-        </div>
-      </a>
-    `;
-
-          grid.innerHTML += card;
-        });
-      };
-
-      // ✅ LOAD SCRIPT AFTER FUNCTION
-      const script = document.createElement("script");
-      script.src = `$https://neuralsyntaxofficial.blogspot.com//feeds/posts/summary?alt=json-in-script&max-results=10&callback=renderPosts&v=${Date.now()}`;
-
-      script.onerror = () => {
-        document.getElementById("blog-grid").innerHTML =
-          "<div class='loader'>Failed to load posts</div>";
-      };
-
-      document.body.appendChild(script);
-    </script>
-  </body>
+  document.body.appendChild(script);
+</script>
+</body>
 </html>
