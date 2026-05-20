@@ -108,48 +108,40 @@
 </div>
 
 <script>
-  // Global callback function – will be called by Blogger's JSON-P response
-  window.renderPosts = function (data) {
-    const grid = document.getElementById("blog-grid");
-    console.log("Feed response received", data);
+async function loadPosts() {
+  const grid = document.getElementById("blog-grid");
+  const blogBaseUrl = "https://neuralsyntaxofficial.blogspot.com";
+  const feedUrl = `${blogBaseUrl}/feeds/posts/summary?alt=json&max-results=12`;
 
-    if (!data || !data.feed || !data.feed.entry) {
-      grid.innerHTML = `<div class="error">⚠️ No posts found. Check if the blog exists or has public posts.</div>`;
-      return;
-    }
+  try {
+    const response = await fetch(feedUrl);
+    if (!response.ok) throw new Error("Feed fetch failed: " + response.status);
 
-    const entries = data.feed.entry;
-    if (entries.length === 0) {
+    const data = await response.json();
+
+    if (!data?.feed?.entry || data.feed.entry.length === 0) {
       grid.innerHTML = `<div class="error">📭 No posts available yet.</div>`;
       return;
     }
 
-    grid.innerHTML = ""; // clear loader
+    grid.innerHTML = "";
 
-    entries.forEach((entry) => {
-      // Title
+    data.feed.entry.forEach((entry) => {
       const title = entry.title?.$t || "Untitled";
-
-      // Post ID (used for single post view)
       const postId = entry.id?.$t || "";
 
-      // Thumbnail – fallback to a placeholder if none exists
       let img = entry.media$thumbnail?.url || "";
       if (img) {
-        // Request a larger size (Blogger's default is small)
         img = img.replace(/\/s[0-9]+(-c)?/, "/s1600");
       } else {
-        // Placeholder image (subtle gradient)
         img = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 400'%3E%3Crect width='800' height='400' fill='%23161b22'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2358a6ff' font-size='24'%3ENo image%3C/text%3E%3C/svg%3E";
       }
 
-      // Summary text – strip HTML tags and limit length
       let rawSummary = entry.summary?.$t || entry.content?.$t || "";
       let summary = rawSummary.replace(/<[^>]*>/g, "").trim();
       if (summary.length > 140) summary = summary.slice(0, 140) + "…";
       if (!summary) summary = "Click to read more about this topic.";
 
-      // Build the card HTML
       const card = `
         <a href="blog.html?id=${encodeURIComponent(postId)}" class="post-card">
           <div class="post-banner" style="background-image: url('${img}');"></div>
@@ -161,37 +153,24 @@
       `;
       grid.innerHTML += card;
     });
-  };
 
-  // Helper to safely escape HTML (prevent XSS)
-  function escapeHtml(str) {
-    if (!str) return "";
-    return str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+  } catch (err) {
+    grid.innerHTML = `<div class="error">❌ Failed to load posts.<br>Reason: ${err.message}</div>`;
+    console.error("Feed error:", err);
   }
+}
 
-  // ---------- LOAD BLOGGER FEED (JSON-P) ----------
-  // ✅ FIXED: removed "$" and fixed double slash, added cache-busting
-  const blogBaseUrl = "https://neuralsyntaxofficial.blogspot.com";
-  const callbackName = "renderPosts";
-  const feedUrl = `${blogBaseUrl}/feeds/posts/summary?alt=json-in-script&max-results=12&callback=${callbackName}&v=${Date.now()}`;
+function escapeHtml(str) {
+  if (!str) return "";
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
-  const script = document.createElement("script");
-  script.src = feedUrl;
-  script.onerror = function () {
-    const grid = document.getElementById("blog-grid");
-    grid.innerHTML = `<div class="error">❌ Failed to load posts. Possible reasons:<br>
-      • Blog address is incorrect or private<br>
-      • Network/CORS issue (try using a CORS proxy)<br>
-      • Blogger feed is temporarily unavailable</div>`;
-    console.error("JSON-P script failed to load:", feedUrl);
-  };
-
-  document.body.appendChild(script);
+loadPosts();
 </script>
 </body>
 </html>
